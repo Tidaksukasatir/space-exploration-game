@@ -47,6 +47,7 @@ export function createAudio() {
       tone(784, 0.34, 'sine', 0.13, 0.22);
     },
     dock() { tone(392, 0.18, 'triangle', 0.11); tone(523, 0.26, 'triangle', 0.11, 0.12); },
+    nullDrive() { tone(1180, 0.14, 'sine', 0.09); tone(760, 0.18, 'sine', 0.08, 0.06); },
     damage() { tone(160, 0.28, 'sawtooth', 0.1); },
     win() {
       [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.4, 'sine', 0.12, i * 0.14));

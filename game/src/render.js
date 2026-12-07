@@ -1,7 +1,7 @@
 // Drawing only: the voyage's state and the current screen in, pixels out. The camera
 // follows the ship across the 3600x2400 map; the HUD, log and minimap are drawn in
 // screen space on top. All art is canvas shapes and gradients: no image files.
-import { ECONOMY, FONT, PALETTE, SHIP, STAR, WORLD } from './config.js';
+import { ECONOMY, FONT, NULLG, PALETTE, SHIP, STAR, WORLD } from './config.js';
 import { distance } from './system.js';
 
 export const SCREEN_TITLE = 'title';
@@ -114,6 +114,37 @@ export function createRenderer(canvas) {
     context.stroke();
     context.setLineDash([]);
     text('AURELIA', STAR.x, STAR.y + STAR.radius + 22, 13, PALETTE.muted, 'center', 600);
+  }
+
+  function drawZone(zone, elapsed, driveOn) {
+    const pulse = 0.55 + 0.45 * Math.sin(elapsed * 2 + zone.phase);
+    const g = context.createRadialGradient(zone.x, zone.y, 0, zone.x, zone.y, zone.radius);
+    g.addColorStop(0, 'rgba(182, 120, 242, 0.16)');
+    g.addColorStop(0.7, 'rgba(182, 120, 242, 0.07)');
+    g.addColorStop(1, 'rgba(182, 120, 242, 0)');
+    context.fillStyle = g;
+    context.beginPath();
+    context.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = `rgba(182, 120, 242, ${0.45 + pulse * 0.4})`;
+    context.setLineDash([10, 8]);
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.lineWidth = 1;
+    // The core: the well's heart, where a live drive siphons fuel.
+    context.fillStyle = `rgba(216, 180, 254, ${0.5 + pulse * 0.4})`;
+    context.beginPath();
+    context.arc(zone.x, zone.y, zone.coreRadius * 0.28, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = 'rgba(216, 180, 254, 0.5)';
+    context.beginPath();
+    context.arc(zone.x, zone.y, zone.coreRadius, 0, Math.PI * 2);
+    context.stroke();
+    text('NULL-G WELL', zone.x, zone.y - zone.radius - 10, 12, PALETTE.nullg, 'center', 700);
+    text(driveOn ? 'DRIVE ON — PULLS IN' : 'REPELS', zone.x, zone.y + zone.radius + 18, 11, PALETTE.nullg, 'center', 600);
   }
 
   function drawPlanet(planet) {
@@ -270,6 +301,7 @@ export function createRenderer(canvas) {
     context.translate(-camera.x, -camera.y);
     drawBackdrop(system);
     drawStar();
+    for (const zone of system.zones) drawZone(zone, state.elapsed, state.nullDriveOn);
     for (const planet of system.planets) drawPlanet(planet);
     drawHome(system.home);
     for (const site of system.sites) drawSite(site, state.elapsed);
@@ -302,6 +334,20 @@ export function createRenderer(canvas) {
       context.lineWidth = 1;
     }
     drawShip(ship, state);
+    // Inside a well, a short line shows which way the anti-gravity pushes the ship.
+    if (state.zone) {
+      const dx = ship.x - state.zone.x;
+      const dy = ship.y - state.zone.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const dir = state.nullDriveOn ? -1 : 1;
+      context.strokeStyle = 'rgba(182, 120, 242, 0.85)';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(ship.x, ship.y);
+      context.lineTo(ship.x + dir * (dx / len) * 56, ship.y + dir * (dy / len) * 56);
+      context.stroke();
+      context.lineWidth = 1;
+    }
     context.restore();
   }
 
@@ -315,12 +361,13 @@ export function createRenderer(canvas) {
   function drawHud(state, best) {
     const { ship } = state;
     const charted = state.system.planets.filter((p) => p.charted).length;
-    panel(14, 14, 250, 132);
+    panel(14, 14, 250, 168);
     bar(28, 40, 180, 10, ship.fuel / SHIP.fuelMax, PALETTE.fuel, 'FUEL');
     bar(28, 68, 180, 10, ship.hull / SHIP.hullMax, PALETTE.hull, 'HULL');
-    text(`ORE  ${ship.ore}/${SHIP.oreCapacity}`, 28, 102, 15, PALETTE.ore, 'left', 700);
-    text(`CREDITS  ${state.credits}`, 28, 124, 15, PALETTE.credit, 'left', 700);
-    text(`SCORE ${state.score}   BEST ${best}`, 28, 142, 12, PALETTE.muted, 'left', 600);
+    bar(28, 96, 180, 10, state.nullCharge / 100, PALETTE.nullg, state.nullDriveOn ? 'NULL DRIVE — ON' : 'NULL DRIVE (Q)');
+    text(`ORE  ${ship.ore}/${SHIP.oreCapacity}`, 28, 124, 15, PALETTE.ore, 'left', 700);
+    text(`CREDITS  ${state.credits}`, 28, 146, 15, PALETTE.credit, 'left', 700);
+    text(`SCORE ${state.score}   BEST ${best}`, 28, 164, 12, PALETTE.muted, 'left', 600);
 
     panel(viewW - 264, 14, 250, 108);
     text('SURVEY OBJECTIVE', viewW - 250, 36, 13, PALETTE.text, 'left', 700);
@@ -353,6 +400,9 @@ export function createRenderer(canvas) {
       if (flash) text('LOW FUEL - dock or scoop near the star', viewW / 2, 130, 16, '#ff8a6a', 'center', 700);
     }
     if (state.scooping) text('SOLAR SCOOP +fuel −hull', viewW / 2, 130, 15, '#ffd76a', 'center', 700);
+    if (state.zone) {
+      text(state.nullDriveOn ? 'NULL-G FIELD — drive on, pull reversed' : 'NULL-G FIELD — repelled, no drag', viewW / 2, 152, 15, PALETTE.nullg, 'center', 700);
+    }
     if (state.docked) {
       const where = state.docked === 'home' ? 'HAVEN RING' : state.docked === 'fuel' ? state.dockedBody.name : state.dockedBody.name;
       text(`DOCKED — ${where} · thrust to undock`, viewW / 2, viewH - 24, 15, PALETTE.fuel, 'center', 700);
@@ -396,6 +446,12 @@ export function createRenderer(canvas) {
       dot(planet.x, planet.y, planet.charted ? planet.color : '#5a6a8c', planet.charted ? 3.5 : 2.5);
     }
     for (const site of state.system.sites) dot(site.x, site.y, site.charted ? '#b9aefc' : '#5a6a8c', 2.5);
+    for (const zone of state.system.zones) {
+      context.strokeStyle = PALETTE.nullg;
+      context.beginPath();
+      context.arc(x + zone.x * sx, y + zone.y * sy, 4, 0, Math.PI * 2);
+      context.stroke();
+    }
     dot(state.system.home.x, state.system.home.y, '#9fe8c0', 3.5);
     context.strokeStyle = 'rgba(232,238,252,0.5)';
     context.strokeRect(x + camera.x * sx, y + camera.y * sy, viewW * sx, viewH * sy);
@@ -428,6 +484,7 @@ export function createRenderer(canvas) {
       'E scans the nearest uncharted world. Click the map to set a waypoint.',
       'Scoop ore from drifting crystals. Dock at Haven Ring to sell it, refuel and repair.',
       'Gas giants refuel you. The star scoops fuel too — and cooks your hull.',
+      'Null-G wells repel the ship and kill drag — hold Q for the Null Drive to flip the pull and siphon fuel from their cores.',
       'Asteroids hurt. Running dry in open space ends the run.',
     ];
     lines.forEach((line, i) => text(line, viewW / 2, 250 + i * 30, 17, PALETTE.text, 'center'));

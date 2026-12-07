@@ -8,7 +8,7 @@
 // for a screenshot.
 import { BEST_KEY, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createVoyage, EVENT_DAMAGE, EVENT_DISCOVER, EVENT_DOCK, EVENT_OVER, EVENT_PICKUP, EVENT_REFUEL, EVENT_SCAN, EVENT_WIN, steerToward } from './voyage.js';
+import { createVoyage, EVENT_DAMAGE, EVENT_DISCOVER, EVENT_DOCK, EVENT_NULLDRIVE, EVENT_OVER, EVENT_PICKUP, EVENT_REFUEL, EVENT_SCAN, EVENT_WIN, steerToward } from './voyage.js';
 import { ACTION_CONFIRM, ACTION_PAUSE, ACTION_RESTART, ACTION_SCAN, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -95,6 +95,7 @@ function runGame() {
     if (events & (EVENT_DOCK | EVENT_REFUEL)) audio.dock();
     if (events & EVENT_DAMAGE) audio.damage();
     if (events & EVENT_WIN) audio.win();
+    if (events & EVENT_NULLDRIVE) audio.nullDrive();
   }
 
   function handleActions() {
@@ -119,11 +120,11 @@ function runGame() {
       return;
     }
     const keys = input.thrust();
-    let control = { ax: keys.x, ay: keys.y, scan: Boolean(actions & ACTION_SCAN) };
+    let control = { ax: keys.x, ay: keys.y, scan: Boolean(actions & ACTION_SCAN), nullDrive: input.nullDrive() };
     const waypoint = input.getWaypoint();
     if (waypoint && keys.x === 0 && keys.y === 0) {
       const steer = steerToward(voyage.ship, waypoint.x, waypoint.y);
-      control = { ax: steer.ax, ay: steer.ay, scan: control.scan };
+      control = { ax: steer.ax, ay: steer.ay, scan: control.scan, nullDrive: control.nullDrive };
       if (Math.hypot(waypoint.x - voyage.ship.x, waypoint.y - voyage.ship.y) < 30) input.clearWaypoint();
     }
     const events = voyage.step(STEP, control);

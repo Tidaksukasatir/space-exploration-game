@@ -20,6 +20,22 @@ export const SHIP = {
 
 export const SCAN = { range: 560, cost: 4, cooldown: 2.0, pulseTime: 1.2 };
 
+// Anti-gravity: Null-G wells are anomaly zones that push the ship away from their
+// centre, and inside one the ship truly drifts — no drag. The ship's Null Drive
+// (hold Q) flips the pull, so a well drags the ship toward its core instead, and a
+// live drive siphons fuel from the core. The drive runs on charge: it drains while
+// held and refills while off.
+export const NULLG = {
+  zones: 3,
+  radius: 230,
+  coreRadius: 80,
+  repel: 220, // acceleration pushing the ship away from a well's centre
+  thrustBoost: 1.5, // thrust multiplier while the Null Drive is on
+  drain: 30, // drive charge drained per second while held
+  recharge: 14, // drive charge refilled per second while off
+  coreFuel: 5, // fuel siphoned per second from a core with the drive on
+};
+
 export const ECONOMY = {
   orePerCredit: 2, // 1 ore banks as 2 credits at Haven Ring
   repairCost: 10, // credits per 30 hull at Haven Ring
@@ -72,6 +88,7 @@ export const PALETTE = {
   ship: '#f4f6ff',
   flame: '#ffb347',
   waypoint: '#7ec8f2',
+  nullg: '#b678f2',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

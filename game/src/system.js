@@ -1,7 +1,7 @@
 // The Aurelia system: planets, drifting ore, asteroids, named sites, and the backdrop
 // stars and nebulae. Everything is placed from the seed, so one seed always deals the
 // same map; the fixed planets keep their names and colours in every game.
-import { ASTEROIDS, HOME, ORE_NODES, PLANETS, SITES, STAR, WORLD } from './config.js';
+import { ASTEROIDS, HOME, NULLG, ORE_NODES, PLANETS, SITES, STAR, WORLD } from './config.js';
 import { range } from './random.js';
 
 /** Distance between two points. */
@@ -55,6 +55,25 @@ export function buildSystem(random) {
     asteroids.push(rock);
   }
 
+  // Null-G wells: anomaly zones that repel the ship. Seeded and clear of the star,
+  // of every planet and home, and of each other, so one seed always deals the same
+  // wells in open space.
+  const zones = [];
+  for (let tries = 0; zones.length < NULLG.zones && tries < 200; tries += 1) {
+    const zone = {
+      x: range(random, 300, WORLD.width - 300),
+      y: range(random, 300, WORLD.height - 300),
+      radius: NULLG.radius,
+      coreRadius: NULLG.coreRadius,
+      phase: random() * Math.PI * 2,
+    };
+    if (distance(zone.x, zone.y, STAR.x, STAR.y) < STAR.scoopRadius + zone.radius + 150) continue;
+    if (planets.some((p) => distance(zone.x, zone.y, p.x, p.y) < p.radius + zone.radius + 120)) continue;
+    if (distance(zone.x, zone.y, HOME.x, HOME.y) < zone.radius + 260) continue;
+    if (zones.some((z) => distance(zone.x, zone.y, z.x, z.y) < zone.radius + z.radius + 200)) continue;
+    zones.push(zone);
+  }
+
   // Backdrop stars and nebula blobs, painted once to an offscreen canvas by the renderer.
   const stars = [];
   for (let i = 0; i < 520; i += 1) {
@@ -76,5 +95,5 @@ export function buildSystem(random) {
     });
   }
 
-  return { star: STAR, home: { ...HOME }, planets, sites, ore, asteroids, stars, nebulae };
+  return { star: STAR, home: { ...HOME }, planets, sites, ore, asteroids, zones, stars, nebulae };
 }

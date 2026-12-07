@@ -3,7 +3,7 @@
 // discovery log, and what wins or ends the run. step() advances one fixed step and
 // returns what happened as bit flags, so the caller can play sounds and announce
 // without the voyage knowing about screens or speakers.
-import { ECONOMY, SCAN, SHIP, STAR, WORLD } from './config.js';
+import { ECONOMY, NULLG, SCAN, SHIP, STAR, WORLD } from './config.js';
 import { buildSystem, distance } from './system.js';
 
 export const EVENT_SCAN = 1;
@@ -14,6 +14,7 @@ export const EVENT_DAMAGE = 16;
 export const EVENT_WIN = 32;
 export const EVENT_OVER = 64;
 export const EVENT_REFUEL = 128;
+export const EVENT_NULLDRIVE = 256;
 
 /** Desired-velocity steering: returns a thrust vector that flies the ship to a point and stops there. */
 export function steerToward(ship, tx, ty) {
@@ -51,6 +52,7 @@ export function createVoyage(random) {
     scanCooldown: 0, scanPulse: null, invulnerable: 0,
     docked: null, dockedBody: null, strandedTimer: 0, scooping: false,
     outcome: null, timeBonus: 0, finalScore: 0, undockGrace: 0,
+    nullCharge: 100, nullDriveOn: false, nullDriveLock: false, zone: null, inNullCore: false,
   };
 
   function log(text) {
@@ -75,6 +77,7 @@ export function createVoyage(random) {
     state.scanCooldown = 0; state.scanPulse = null; state.invulnerable = 0;
     state.docked = null; state.dockedBody = null; state.strandedTimer = 0; state.scooping = false;
     state.outcome = null; state.timeBonus = 0; state.finalScore = 0; state.undockGrace = 0;
+    state.nullCharge = 100; state.nullDriveOn = false; state.nullDriveLock = false; state.zone = null; state.inNullCore = false;
     log('Launched from Haven Ring. Chart all 7 worlds, bank 150 credits, dock home.');
     log('E scans. Click the map to set a waypoint. Mind your fuel.');
   }
@@ -192,8 +195,9 @@ export function createVoyage(random) {
   }
 
   /**
-   * One fixed step. `control` is { ax, ay } thrust (-1..1 each) and `scan` to fire the
-   * scanner. Returns event flags for sounds and announcements.
+   * One fixed step. `control` is { ax, ay } thrust (-1..1 each), `scan` to fire the
+   * scanner, and `nullDrive` to hold the Null Drive. Returns event flags for sounds
+   * and announcements.
    */
   function step(dt, control) {
     let events = 0;
@@ -218,19 +222,59 @@ export function createVoyage(random) {
     }
     if (state.undockGrace > 0) state.undockGrace -= dt;
 
+    // Null Drive: hold Q to flip a well's pull. Charge drains while held and refills
+    // while off; the drive cuts out at zero charge and stays locked until it has
+    // refilled past 25, so it never stutters on the edge. It never runs while docked.
+    if (state.nullCharge <= 0) state.nullDriveLock = true;
+    else if (state.nullCharge >= 25) state.nullDriveLock = false;
+    const driveOn = Boolean(control.nullDrive) && !state.docked && !state.nullDriveLock && state.nullCharge > 0;
+    if (driveOn) state.nullCharge = Math.max(0, state.nullCharge - NULLG.drain * dt);
+    else state.nullCharge = Math.min(100, state.nullCharge + NULLG.recharge * dt);
+    if (driveOn !== state.nullDriveOn) {
+      state.nullDriveOn = driveOn;
+      events |= EVENT_NULLDRIVE;
+    }
+
     const mag = Math.hypot(control.ax, control.ay);
     ship.thrusting = false;
     if (!state.docked && mag > 0.01 && ship.fuel > 0) {
       const nx = control.ax / Math.max(1, mag);
       const ny = control.ay / Math.max(1, mag);
       const power = Math.min(1, mag);
-      ship.vx += nx * SHIP.thrust * power * dt;
-      ship.vy += ny * SHIP.thrust * power * dt;
+      const thrust = SHIP.thrust * (driveOn ? NULLG.thrustBoost : 1);
+      ship.vx += nx * thrust * power * dt;
+      ship.vy += ny * thrust * power * dt;
       ship.fuel = Math.max(0, ship.fuel - SHIP.thrustFuel * power * dt);
       ship.angle = Math.atan2(ny, nx);
       ship.thrusting = true;
     }
-    const drag = Math.exp(-SHIP.drag * dt);
+
+    // Null-G wells: inside one the ship is pushed away from the centre — or pulled
+    // toward it with the drive on — and drag drops to zero, so it truly drifts.
+    // A live drive siphons fuel from the well's core.
+    state.zone = null;
+    for (const zone of state.system.zones) {
+      const d = distance(ship.x, ship.y, zone.x, zone.y);
+      if (d >= zone.radius) continue;
+      state.zone = zone;
+      const nx = (ship.x - zone.x) / (d || 1);
+      const ny = (ship.y - zone.y) / (d || 1);
+      const sign = driveOn ? -1 : 1;
+      ship.vx += sign * nx * NULLG.repel * dt;
+      ship.vy += sign * ny * NULLG.repel * dt;
+      if (driveOn && d < zone.coreRadius) {
+        ship.fuel = Math.min(SHIP.fuelMax, ship.fuel + NULLG.coreFuel * dt);
+        if (!state.inNullCore) {
+          state.inNullCore = true;
+          log('Null core feeding the drive: +fuel.');
+        }
+      } else {
+        state.inNullCore = false;
+      }
+      break; // Wells never overlap, so at most one holds the ship.
+    }
+    if (!state.zone) state.inNullCore = false;
+    const drag = Math.exp(-(state.zone ? 0 : SHIP.drag) * dt);
     ship.vx *= drag;
     ship.vy *= drag;
     const speed = Math.hypot(ship.vx, ship.vy);

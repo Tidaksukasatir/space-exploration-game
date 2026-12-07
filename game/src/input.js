@@ -15,12 +15,14 @@ const CONFIRM = new Set(['Space', 'Enter']);
 const PAUSE = new Set(['KeyP', 'Escape']);
 const SCAN = new Set(['KeyE']);
 const RESTART = new Set(['KeyR']);
+const NULLDRIVE = new Set(['KeyQ']);
 
 export function createInput(canvas, toWorld) {
   let left = false;
   let right = false;
   let up = false;
   let down = false;
+  let nullDrive = false;
   let actions = 0;
   let waypoint = null;
 
@@ -35,6 +37,7 @@ export function createInput(canvas, toWorld) {
     else if (RIGHT.has(event.code)) right = true;
     else if (UP.has(event.code)) up = true;
     else if (DOWN.has(event.code)) down = true;
+    else if (NULLDRIVE.has(event.code)) nullDrive = true;
     else if (press(event, CONFIRM, ACTION_CONFIRM)) { /* queued */ }
     else if (press(event, PAUSE, ACTION_PAUSE)) { /* queued */ }
     else if (press(event, SCAN, ACTION_SCAN)) { /* queued */ }
@@ -47,10 +50,11 @@ export function createInput(canvas, toWorld) {
     else if (RIGHT.has(event.code)) right = false;
     else if (UP.has(event.code)) up = false;
     else if (DOWN.has(event.code)) down = false;
+    else if (NULLDRIVE.has(event.code)) nullDrive = false;
   });
   // A key released while the tab is hidden never sends keyup: let go on blur.
   window.addEventListener('blur', () => {
-    left = false; right = false; up = false; down = false;
+    left = false; right = false; up = false; down = false; nullDrive = false;
   });
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -66,6 +70,10 @@ export function createInput(canvas, toWorld) {
       const y = (down ? 1 : 0) - (up ? 1 : 0);
       if (x !== 0 || y !== 0) waypoint = null;
       return { x, y };
+    },
+    /** Whether the Null Drive key (Q) is held down. */
+    nullDrive() {
+      return nullDrive;
     },
     /** The waypoint the mouse set, or null. Cleared when the ship arrives or keys steer. */
     getWaypoint() {

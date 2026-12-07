@@ -14,6 +14,7 @@ Fly the survey ship **SS Lumen** through the Aurelia system. Chart all **7 world
 - **Scan** — press **E** near an uncharted world or site to chart it and write its story into the discovery log.
 - **Resources** — fuel, hull, ore and credits, all on the HUD. Scoop ore from drifting crystals, sell it at Haven Ring (2 credits per ore), repair and refuel there.
 - **Route decisions** — gas giants refuel you for free; the star's corona scoops fuel too, but cooks your hull. Asteroids hurt. Running dry in open space ends the run.
+- **Anti-gravity** — Null-G wells repel the ship and kill drag inside them. Hold **Q** for the Null Drive: it flips a well's pull, boosts thrust, and siphons fuel from the well's core while its charge lasts.
 - **Sites worth a detour** — the Kestrel Wreck (salvage), the First Monolith, and The Hum, an anomaly that answers in your own voice.
 - **Mouse** — click the map to set a waypoint the ship flies itself toward.
 - **Screens** — title, play, pause (P/Esc), and three endings: Survey Complete, Ship Lost, Stranded. Best score is kept in the browser.
